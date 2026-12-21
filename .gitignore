@@ -1,0 +1,32 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+build/
+*.tsbuildinfo
+
+# Environment files (never commit real secrets — only .env.example is tracked)
+.env
+.env.local
+*.env
+!.env.example
+
+# Prisma generated client (each service generates its own into src/generated)
+**/node_modules/.prisma/
+**/src/generated/
+
+# Logs
+*.log
+npm-debug.log*
+pnpm-debug.log*
+
+# Editor / OS noise
+.DS_Store
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# Test / coverage output
+coverage/
+playwright-report/

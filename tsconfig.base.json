@@ -1,0 +1,31 @@
+{
+  // ==========================================================================
+  //  Base TypeScript configuration.
+  //  Every sub-project extends this file so the whole monorepo compiles with
+  //  the same strict rules. A project only overrides what is specific to it
+  //  (for example the web app adds the DOM + React settings).
+  // ==========================================================================
+  "compilerOptions": {
+    // Compile to modern JavaScript — Node 20 and all evergreen browsers support it.
+    "target": "ES2022",
+    "lib": ["ES2022"],
+
+    // Use standard ES module syntax (import/export).
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+
+    // --- Strictness: the whole point of using TypeScript ---
+    "strict": true,                       // turns on ALL strict checks at once
+    "noUncheckedIndexedAccess": true,     // arr[i] is T | undefined, forces you to check
+    "noImplicitOverride": true,           // must write `override` when overriding
+    "noFallthroughCasesInSwitch": true,   // catches missing `break` in a switch
+
+    // --- Interop + quality-of-life ---
+    "esModuleInterop": true,              // clean `import x from 'cjs-module'`
+    "forceConsistentCasingInFileNames": true,
+    "skipLibCheck": true,                 // don't type-check node_modules (faster)
+    "resolveJsonModule": true,            // allow `import data from './x.json'`
+    "declaration": true,                  // emit .d.ts so other packages get types
+    "sourceMap": true                     // easier debugging
+  }
+}

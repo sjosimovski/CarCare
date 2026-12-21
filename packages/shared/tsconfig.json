@@ -1,0 +1,9 @@
+{
+  // Shared package compiles to plain .js + .d.ts so other packages can use it.
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "outDir": "dist",
+    "rootDir": "src"
+  },
+  "include": ["src/**/*"]
+}

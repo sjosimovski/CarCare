@@ -1,0 +1,12 @@
+{
+  // auth-service type-check config. We run with tsx (no emit needed), so this
+  // is mainly used by `npm run lint` to catch type errors.
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "noEmit": true,
+    "types": ["node"]
+  },
+  "include": ["src/**/*", "prisma/**/*", "tests/**/*"]
+}

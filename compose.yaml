@@ -1,0 +1,207 @@
+# =============================================================================
+#  compose.yaml: starts the ENTIRE CarCare system with one command:
+#
+#       docker compose up --build
+#
+#  Containers:
+#     auth-db, core-db          PostgreSQL, one database per service
+#     auth-migrate, core-migrate ONE-SHOT jobs: create tables + demo data, exit
+#     auth-service              Node/Express API (users, login, JWTs)
+#     core-service              Node/Express API (vehicles, records, dashboard,
+#                               visit counter)
+#     web                       React frontend (static files served by nginx)
+#     gateway                   nginx reverse proxy: the ONLY public entry point
+#
+#  Start order (each step waits for the previous one):
+#     database healthy → migrate finished OK → API healthy → gateway starts
+#
+#  Networks:
+#     frontend  gateway, web and the two APIs
+#     backend   the two APIs, the migrate jobs and the databases. It is
+#               "internal" (no internet access), and the gateway/web are NOT
+#               on it, so only the APIs can reach the databases.
+#
+#  Passwords and settings come from the .env file (never committed to Git;
+#  copy .env.example to .env first).
+# =============================================================================
+
+services:
+  # ---------------------------------------------------------------------------
+  #  DATABASE for the auth-service.
+  #  A SEPARATE database from core-db: microservices do not share databases.
+  # ---------------------------------------------------------------------------
+  auth-db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${AUTH_DB_NAME}
+    volumes:
+      # Named volume: the data survives `docker compose down` + `up`
+      # (it is only deleted by `docker compose down -v`).
+      - auth-db-data:/var/lib/postgresql/data
+    networks:
+      - backend
+    healthcheck:
+      # "Healthy" only once Postgres actually answers queries.
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${AUTH_DB_NAME}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # ---------------------------------------------------------------------------
+  #  DATABASE for the core-service.
+  # ---------------------------------------------------------------------------
+  core-db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${CORE_DB_NAME}
+    volumes:
+      - core-db-data:/var/lib/postgresql/data
+    networks:
+      - backend
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${CORE_DB_NAME}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # ---------------------------------------------------------------------------
+  #  ONE-SHOT JOBS: prepare each database, then exit.
+  #  They use the "build" stage of the service's Dockerfile (it has the Prisma
+  #  CLI and tsx), so the small runtime image doesn't need those tools.
+  # ---------------------------------------------------------------------------
+  auth-migrate:
+    build:
+      context: .
+      dockerfile: services/auth-service/Dockerfile
+      target: build
+    restart: "no"
+    environment:
+      AUTH_DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@auth-db:5432/${AUTH_DB_NAME}?schema=public
+    networks:
+      - backend
+    depends_on:
+      auth-db:
+        condition: service_healthy
+
+  core-migrate:
+    build:
+      context: .
+      dockerfile: services/core-service/Dockerfile
+      target: build
+    restart: "no"
+    environment:
+      CORE_DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@core-db:5432/${CORE_DB_NAME}?schema=public
+    networks:
+      - backend
+    depends_on:
+      core-db:
+        condition: service_healthy
+
+  # ---------------------------------------------------------------------------
+  #  AUTH SERVICE: owns users & passwords, issues JWTs.
+  # ---------------------------------------------------------------------------
+  auth-service:
+    build:
+      context: .
+      dockerfile: services/auth-service/Dockerfile
+      target: runtime
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      AUTH_SERVICE_PORT: ${AUTH_SERVICE_PORT}
+      # Built here (not taken from .env) because inside Docker the database
+      # host is the container name "auth-db", not "localhost".
+      AUTH_DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@auth-db:5432/${AUTH_DB_NAME}?schema=public
+      JWT_SECRET: ${JWT_SECRET}
+      JWT_ACCESS_TTL: ${JWT_ACCESS_TTL}
+      JWT_REFRESH_TTL: ${JWT_REFRESH_TTL}
+    ports:
+      - "${AUTH_SERVICE_PORT}:${AUTH_SERVICE_PORT}"
+    networks:
+      - frontend
+      - backend
+    depends_on:
+      auth-db:
+        condition: service_healthy
+      auth-migrate:
+        condition: service_completed_successfully
+
+  # ---------------------------------------------------------------------------
+  #  CORE SERVICE: vehicles, service records, dashboard and the visit counter.
+  #  It VERIFIES the JWTs issued by auth-service using the same JWT_SECRET.
+  # ---------------------------------------------------------------------------
+  core-service:
+    build:
+      context: .
+      dockerfile: services/core-service/Dockerfile
+      target: runtime
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      CORE_SERVICE_PORT: ${CORE_SERVICE_PORT}
+      CORE_DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@core-db:5432/${CORE_DB_NAME}?schema=public
+      JWT_SECRET: ${JWT_SECRET}
+    ports:
+      - "${CORE_SERVICE_PORT}:${CORE_SERVICE_PORT}"
+    networks:
+      - frontend
+      - backend
+    depends_on:
+      core-db:
+        condition: service_healthy
+      core-migrate:
+        condition: service_completed_successfully
+
+  # ---------------------------------------------------------------------------
+  #  WEB: the React single-page app, built by Vite and served by nginx.
+  #  Not published to the host; reached through the gateway.
+  # ---------------------------------------------------------------------------
+  web:
+    build:
+      context: .
+      dockerfile: web/Dockerfile
+      args:
+        # Must be known at BUILD time: Vite bakes it into the JavaScript bundle.
+        VITE_API_BASE_URL: ${VITE_API_BASE_URL}
+    restart: unless-stopped
+    networks:
+      - frontend
+
+  # ---------------------------------------------------------------------------
+  #  GATEWAY: nginx reverse proxy. The browser only ever talks to this.
+  #  /api/auth/* → auth-service, /api/* → core-service, the rest → web.
+  #  Starts only after everything behind it reports healthy.
+  # ---------------------------------------------------------------------------
+  gateway:
+    build:
+      context: ./gateway
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    ports:
+      - "${GATEWAY_PORT}:8080"
+    networks:
+      - frontend
+    depends_on:
+      auth-service:
+        condition: service_healthy
+      core-service:
+        condition: service_healthy
+      web:
+        condition: service_healthy
+
+# Our own networks (instead of Docker's single default one).
+networks:
+  frontend:
+  backend:
+    internal: true
+
+# Named volumes keep the database data between runs.
+volumes:
+  auth-db-data:
+  core-db-data:

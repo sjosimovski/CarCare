@@ -1,0 +1,37 @@
+# =============================================================================
+#  Continuous Integration — runs on every push / pull request.
+#  It installs dependencies once (npm workspaces) and then type-checks and
+#  tests every workspace. This is the automated quality gate for the project.
+# =============================================================================
+
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Generate Prisma clients
+        run: |
+          npm --workspace services/auth-service run db:generate
+          npm --workspace services/core-service run db:generate
+
+      - name: Type-check (lint) all workspaces
+        run: npm run lint
+
+      - name: Run unit tests
+        run: npm test

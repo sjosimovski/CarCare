@@ -1,0 +1,11 @@
+{
+  // Same type-check config as auth-service; see that file for the reasoning.
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "noEmit": true,
+    "types": ["node"]
+  },
+  "include": ["src/**/*", "prisma/**/*", "tests/**/*"]
+}

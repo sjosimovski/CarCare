@@ -1,0 +1,41 @@
+{
+  "//": "Root of the monorepo. We use npm WORKSPACES so that every sub-project",
+  "// ": "(the two services, the web app and the shared package) can live in one",
+  "//  ": "git repository and share a single `npm install`. The scripts below are",
+  "//   ": "convenience shortcuts you can run from the repo root.",
+  "name": "carcare",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Vehicle Service History Management System — microservices monorepo",
+  "author": "Stefan Josimovski (269046)",
+  "license": "MIT",
+  "workspaces": [
+    "packages/*",
+    "services/*",
+    "web"
+  ],
+  "scripts": {
+    "// --- whole system ---": "",
+    "up": "docker compose up --build",
+    "down": "docker compose down",
+    "reset": "docker compose down -v",
+    "// --- quality gates (run across all workspaces) ---": "",
+    "lint": "npm run lint --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "build": "npm run build --workspaces --if-present",
+    "// --- local dev WITHOUT Docker (needs a local PostgreSQL) ---": "",
+    "dev": "concurrently -n auth,core,web -c blue,green,magenta \"npm:dev:auth\" \"npm:dev:core\" \"npm:dev:web\"",
+    "dev:auth": "npm run dev --workspace services/auth-service",
+    "dev:core": "npm run dev --workspace services/core-service",
+    "dev:web": "npm run dev --workspace web",
+    "// --- one-time local DB setup (creates tables + demo data) ---": "",
+    "db:setup": "npm run db:push --workspace services/auth-service && npm run db:seed --workspace services/auth-service && npm run db:push --workspace services/core-service && npm run db:seed --workspace services/core-service"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.0",
+    "typescript": "^5.6.3"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

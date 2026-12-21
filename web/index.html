@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>CarCare — Vehicle Service History</title>
+    <meta name="description" content="Track every service, repair and mileage update for your vehicles in one place." />
+    <meta name="theme-color" content="#0a1120" />
+
+    <!-- Inter: the UI typeface (tabular figures and stylistic sets are enabled in index.css). -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..700&display=swap"
+    />
+
+    <!--
+      THEME-BEFORE-PAINT SCRIPT.
+      This runs before React (and before the page is drawn) so the correct
+      light/dark theme is applied immediately. Without it, a dark-mode user
+      would see a white flash on every load. It reads the saved preference and
+      falls back to the operating system setting.
+    -->
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('carcare-theme');
+          var theme = saved || 'dark';
+          if (theme === 'dark') document.documentElement.classList.add('dark');
+          // Animations are ON unless the user switched them off in the app's user menu.
+          // (Deliberately independent of the OS "reduce motion" setting.)
+          if (localStorage.getItem('carcare-motion') === 'off') document.documentElement.dataset.motion = 'off';
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body>
+    <!-- React mounts here. -->
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

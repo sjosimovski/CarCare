@@ -1,0 +1,232 @@
+/* ===========================================================================
+   index.css — global styles + the theme system.
+
+   The :root block defines the LIGHT theme as HSL values (hue saturation
+   lightness, without the hsl() wrapper so Tailwind can add opacity). The
+   .dark block overrides the same variables for DARK mode. Every component
+   references these variables via Tailwind (bg-background, text-foreground,
+   etc.), so flipping the <html> `dark` class re-themes the entire app.
+
+   Palette: a calm neutral slate base with a single teal/blue accent, plus
+   five distinct chart colours chosen to stay legible in both themes.
+   =========================================================================== */
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    /* Tell the browser this is a LIGHT UI so native controls (the date-picker
+       calendar icon, number spinners, scrollbars) render in matching colours.
+       The .dark block below flips this to 'dark', which is what makes the date
+       field's calendar icon visible on a dark background. */
+    color-scheme: light;
+
+    --radius: 0.875rem; /* one soft radius scale: cards 14px, controls 12px, chips 8px */
+
+    /* --- Light theme (secondary) --- */
+    --background: 215 45% 96%;        /* app background */
+    --foreground: 222 47% 11%;        /* main text */
+    --sidebar: 215 40% 92%;           /* navigation rail */
+    --card: 0 0% 100%;                /* card surfaces */
+    --card-foreground: 222 47% 11%;
+    --muted: 215 40% 91%;             /* subtle backgrounds */
+    --muted-foreground: 215 16% 42%;  /* secondary text */
+    --border: 214 32% 86%;            /* hairline borders */
+    --input: 214 32% 86%;
+    --ring: 221 83% 53%;              /* focus ring (accent) */
+    --primary: 221 83% 45%;           /* blue accent */
+    --primary-foreground: 0 0% 100%;
+    --destructive: 0 72% 51%;         /* delete / danger */
+    --destructive-foreground: 0 0% 100%;
+    --success: 142 71% 40%;
+    --warning: 38 92% 50%;
+
+    /* Chart series — referenced from TypeScript via getComputedStyle. */
+    /* Validated categorical series (light): blue, orange, aqua, yellow, magenta. */
+    --chart-1: #257de0;
+    --chart-2: #f47230;
+    --chart-3: #00b894;
+    --chart-4: #f2a600;
+    --chart-5: #ee7fac;
+  }
+
+  .dark {
+    /* Render native form controls (date-picker icon, spinners, scrollbars) in
+       dark mode — this is what makes the calendar icon visible here. */
+    color-scheme: dark;
+
+    /* --- Dark theme (default): deep navy, as in the reference design --- */
+    --background: 224 47% 6%;
+    --foreground: 213 38% 96%;
+    --sidebar: 224 50% 4.5%;
+    --card: 223 39% 9.5%;
+    --card-foreground: 213 38% 96%;
+    --muted: 223 30% 14%;
+    --muted-foreground: 216 18% 66%;
+    --border: 223 30% 16%;
+    --input: 223 30% 22%;
+    --ring: 221 83% 60%;
+    --primary: 221 83% 53%;
+    --primary-foreground: 0 0% 100%;
+    --destructive: 0 63% 50%;
+    --destructive-foreground: 0 0% 100%;
+    --success: 142 69% 50%;
+    --warning: 38 92% 55%;
+
+    /* Validated categorical series (dark), stepped for the dark surface. */
+    --chart-1: #338ced;
+    --chart-2: #e76624;
+    --chart-3: #00a888;
+    --chart-4: #d28e05;
+    --chart-5: #e24d8b;
+  }
+
+  /* Apply the base colours and nice defaults to the whole document. */
+  * {
+    border-color: hsl(var(--border));
+  }
+  html {
+    color-scheme: light dark;
+    scrollbar-color: hsl(var(--muted-foreground) / 0.35) transparent;
+  }
+  body {
+    @apply bg-background text-foreground font-sans antialiased;
+    /* Inter: cv11 (single-storey a), ss01 (open digits), and tabular figures for money + mileage. */
+    font-feature-settings: 'cv11' 1, 'ss01' 1, 'tnum' 1;
+    text-rendering: optimizeLegibility;
+  }
+  h1,
+  h2,
+  h3 {
+    @apply tracking-tight;
+    text-wrap: balance;
+  }
+  ::selection {
+    background: hsl(var(--primary) / 0.35);
+  }
+  /* One focus treatment for every control: a clear ring, never removed. */
+  :focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 2px hsl(var(--background)), 0 0 0 4px hsl(var(--ring));
+    border-radius: inherit;
+  }
+}
+
+@layer utilities {
+  /* Numbers that should line up in tables/stat cards. */
+  .tnum {
+    font-variant-numeric: tabular-nums;
+  }
+  /* Quiet surface for grouped content inside a card. */
+  .surface-subtle {
+    background: hsl(var(--muted) / 0.45);
+  }
+  /* Frosted panel for the top bar and floating surfaces. */
+  .glass {
+    background: hsl(var(--background) / 0.7);
+    backdrop-filter: saturate(160%) blur(14px);
+    -webkit-backdrop-filter: saturate(160%) blur(14px);
+  }
+  /* Soft ambient light behind the app: two low-opacity blue glows, no gradient text. */
+  .aurora {
+    background-image:
+      radial-gradient(60rem 32rem at 85% -10%, hsl(221 83% 53% / 0.14), transparent 60%),
+      radial-gradient(44rem 26rem at -5% 10%, hsl(190 90% 50% / 0.08), transparent 60%);
+  }
+  /* A top highlight line, the subtle "lit edge" that makes a card feel physical. */
+  .lit-edge {
+    box-shadow: inset 0 1px 0 0 hsl(0 0% 100% / 0.04);
+  }
+  /* Loading shimmer for skeletons. */
+  .shimmer {
+    background-image: linear-gradient(
+      90deg,
+      transparent 0%,
+      hsl(var(--foreground) / 0.06) 50%,
+      transparent 100%
+    );
+    background-size: 200% 100%;
+  }
+  /* Staggered entrance: each direct child fades up slightly after the previous one. */
+  .stagger > * {
+    animation: fade-up 0.55s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+  .stagger > *:nth-child(2) {
+    animation-delay: 0.06s;
+  }
+  .stagger > *:nth-child(3) {
+    animation-delay: 0.12s;
+  }
+  .stagger > *:nth-child(4) {
+    animation-delay: 0.18s;
+  }
+  .stagger > *:nth-child(5) {
+    animation-delay: 0.24s;
+  }
+  .stagger > *:nth-child(n + 6) {
+    animation-delay: 0.3s;
+  }
+}
+
+/* Theme switch, part 1: with View Transitions the new theme is revealed as a growing
+   circle (animated in theme.tsx). Turn off the browser's default cross-fade so only
+   that reveal is visible, and keep the new theme layered above the old one. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+::view-transition-old(root) {
+  z-index: 1;
+}
+::view-transition-new(root) {
+  z-index: 2;
+}
+
+/* Theme switch, part 2: browsers without View Transitions get a short colour fade. */
+html.theme-fade,
+html.theme-fade *,
+html.theme-fade *::before,
+html.theme-fade *::after {
+  transition:
+    background-color 0.4s ease,
+    color 0.4s ease,
+    border-color 0.4s ease,
+    fill 0.4s ease,
+    stroke 0.4s ease,
+    box-shadow 0.4s ease !important;
+}
+
+/* Keyframes used by raw CSS (.stagger); Tailwind's animate-* utilities define the rest. */
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Animations are on by default. A user can switch them off from the user menu, which
+   sets data-motion="off" on <html>: transitions and loops then settle immediately. */
+html[data-motion='off'] *,
+html[data-motion='off'] *::before,
+html[data-motion='off'] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}

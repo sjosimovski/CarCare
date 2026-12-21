@@ -1,0 +1,106 @@
+// ============================================================================
+//  Prisma schema for the CORE SERVICE database (core_db).
+//
+//  Contains the DOMAIN data: vehicles and their service records.
+//  It has NO User table — users live in the auth-service's database. We only
+//  store the `userId` that arrives inside the verified JWT, so we know who owns
+//  each vehicle. This is the deliberate "no foreign key across services" rule.
+// ============================================================================
+
+generator client {
+  provider = "prisma-client-js"
+  // Own output folder — see the note in auth-service's schema for why each
+  // service must generate its client separately in this monorepo.
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+  // Read from CORE_DATABASE_URL in the root .env (or from compose.yaml).
+  url      = env("CORE_DATABASE_URL")
+}
+
+/// Engine kinds — mirrors the `engineTypeSchema` enum in @carcare/shared.
+/// Prisma enums become a real PostgreSQL enum type, so the database itself
+/// rejects an invalid value.
+enum EngineType {
+  PETROL
+  DIESEL
+  HYBRID
+  ELECTRIC
+  LPG
+}
+
+/// Service categories — mirrors `serviceTypeSchema` in @carcare/shared.
+enum ServiceType {
+  OIL_CHANGE
+  TIRES
+  BRAKES
+  INSPECTION
+  BATTERY
+  FILTERS
+  REPAIR
+  REGISTRATION
+  OTHER
+}
+
+/// A vehicle owned by a user.
+model Vehicle {
+  id String @id @default(uuid())
+
+  // The owner's id — comes from the JWT, NOT a relation (that user record is in
+  // a different database). Indexed because every query filters by it.
+  userId String
+
+  make           String
+  model          String
+  year           Int
+  engineType     EngineType
+  currentMileage Int
+
+  // Optional extras.
+  nickname String?
+  plate    String?
+
+  // One vehicle has many service records. Deleting the vehicle cascades to
+  // delete its records (no orphans left behind).
+  serviceRecords ServiceRecord[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+}
+
+/// A single entry in a vehicle's service history.
+model ServiceRecord {
+  id String @id @default(uuid())
+
+  // Which vehicle this belongs to. This IS a real relation + foreign key
+  // because both tables live in THIS same database.
+  vehicle   Vehicle @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+  vehicleId String
+
+  date        DateTime
+  mileage     Int
+  serviceType ServiceType
+  description String
+  shopName    String?
+
+  // Money as an EXACT decimal (10 digits, 2 after the point) — never a float,
+  // because floating point can't represent cents precisely.
+  totalCost Decimal @db.Decimal(10, 2)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Speeds up loading a vehicle's history sorted by date.
+  @@index([vehicleId, date])
+}
+
+/// Visit counter: a single row (id = 1) whose `count` goes up on every
+/// GET /api/visits.
+model VisitCounter {
+  id    Int @id @default(1)
+  count Int @default(0)
+}

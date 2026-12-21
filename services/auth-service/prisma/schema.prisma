@@ -1,0 +1,70 @@
+// ============================================================================
+//  Prisma schema for the AUTH SERVICE database (auth_db).
+//
+//  This database contains ONLY authentication data: users and their refresh
+//  tokens. It knows nothing about vehicles or service records — those live in
+//  a completely separate database owned by the core-service.
+// ============================================================================
+
+generator client {
+  provider = "prisma-client-js"
+  // Each service generates its OWN client into its own folder. Without this,
+  // npm workspaces hoists a single @prisma/client and the two services'
+  // schemas overwrite each other's generated models. (This is a well-known
+  // Prisma-in-a-monorepo gotcha.)
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+  // Read from AUTH_DATABASE_URL in the root .env (or from compose.yaml).
+  url      = env("AUTH_DATABASE_URL")
+}
+
+/// A registered person who can log in.
+model User {
+  // Primary key. A UUID (not an auto-increment int) so ids are not guessable
+  // and are safe to expose in URLs and JWTs.
+  id String @id @default(uuid())
+
+  // Login identifier. @unique means the database itself prevents two accounts
+  // with the same email — a race condition can't create duplicates.
+  email String @unique
+
+  // We NEVER store the raw password. This is a bcrypt hash of it.
+  passwordHash String
+
+  // Display name shown in the UI.
+  name String
+
+  // One user can have many refresh tokens (e.g. logged in on phone + laptop).
+  refreshTokens RefreshToken[]
+
+  // Audit timestamps. @default(now()) is set on insert; @updatedAt auto-updates.
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+/// A long-lived token that lets a client get a fresh access token without
+/// logging in again. We store them so a user can be "logged out everywhere"
+/// (by deleting their rows) and so a stolen refresh token can be revoked.
+model RefreshToken {
+  id String @id @default(uuid())
+
+  // We store a HASH of the token, not the token itself — same reasoning as
+  // passwords. If the database leaks, the tokens inside are useless.
+  tokenHash String @unique
+
+  // Which user this token belongs to. onDelete: Cascade means deleting a user
+  // automatically deletes their tokens.
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId String
+
+  // When this token stops being valid.
+  expiresAt DateTime
+
+  createdAt DateTime @default(now())
+
+  // Speeds up "find all tokens for this user" lookups.
+  @@index([userId])
+}

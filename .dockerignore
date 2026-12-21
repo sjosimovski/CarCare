@@ -1,0 +1,20 @@
+# Files Docker must NOT copy into the build context / images.
+# Keeps builds fast and images small, and keeps secrets out of images.
+
+# Reinstalled / rebuilt inside the image
+**/node_modules
+**/dist
+# Prisma client generated on Windows (the image generates its own for Linux)
+**/src/generated
+
+# Secrets: never inside an image (only the safe template may go in)
+.env
+*.env
+!.env.example
+
+# Not needed to build or run the app
+.git
+.github
+docs
+screenshots
+**/*.log
