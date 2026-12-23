@@ -1,0 +1,30 @@
+# One-time Job: creates the auth tables and the demo user, then exits.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: auth-migrate
+  namespace: homework
+spec:
+  backoffLimit: 4
+  template:
+    metadata:
+      labels:
+        app: auth-migrate
+    spec:
+      restartPolicy: OnFailure
+      initContainers:
+        - name: wait-for-db
+          image: postgres:16-alpine
+          command: ["sh", "-c", "until pg_isready -h auth-db -p 5432; do sleep 2; done"]
+      containers:
+        - name: migrate
+          image: carcare/auth-migrate:v1
+          envFrom:
+            - configMapRef: { name: carcare-config }
+            - secretRef: { name: carcare-secrets }
+          env:
+            - name: AUTH_DATABASE_URL
+              value: postgresql://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@auth-db:5432/$(AUTH_DB_NAME)?schema=public
+          resources:
+            requests: { cpu: 100m, memory: 256Mi }
+            limits: { cpu: "1", memory: 512Mi }

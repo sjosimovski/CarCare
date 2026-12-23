@@ -1,0 +1,5 @@
+# Separate area in the cluster for all CarCare objects.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: homework

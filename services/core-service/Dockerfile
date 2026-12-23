@@ -67,6 +67,11 @@ COPY --from=build /usr/local/bin/node /usr/local/bin/node
 WORKDIR /app
 ENV NODE_ENV=production
 
+# Image version, returned by /health. Set at build time:
+#   docker build --build-arg APP_VERSION=v2 ...
+ARG APP_VERSION=v1
+ENV APP_VERSION=$APP_VERSION
+
 # Only the finished output from stage 1: server.mjs + generated/prisma.
 # The files stay owned by root, so the app (running as "node") can read them
 # but cannot change its own code.

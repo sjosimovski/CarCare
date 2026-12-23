@@ -1,0 +1,14 @@
+# Settings that are not secret. The apps get every key as an environment variable.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: carcare-config
+  namespace: homework
+data:
+  NODE_ENV: "production"
+  AUTH_DB_NAME: "auth_db"
+  CORE_DB_NAME: "core_db"
+  AUTH_SERVICE_PORT: "4001"
+  CORE_SERVICE_PORT: "4002"
+  JWT_ACCESS_TTL: "15m"
+  JWT_REFRESH_TTL: "7d"

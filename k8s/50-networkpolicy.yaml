@@ -1,0 +1,37 @@
+# Each database accepts connections only from its own API and migrate Job.
+# Everything else (gateway, web, the other API) is blocked.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: core-db-allow-core-only
+  namespace: homework
+spec:
+  podSelector:
+    matchLabels:
+      app: core-db
+  policyTypes: ["Ingress"]
+  ingress:
+    - from:
+        - podSelector:
+            matchExpressions:
+              - { key: app, operator: In, values: [core-service, core-migrate] }
+      ports:
+        - port: 5432
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: auth-db-allow-auth-only
+  namespace: homework
+spec:
+  podSelector:
+    matchLabels:
+      app: auth-db
+  policyTypes: ["Ingress"]
+  ingress:
+    - from:
+        - podSelector:
+            matchExpressions:
+              - { key: app, operator: In, values: [auth-service, auth-migrate] }
+      ports:
+        - port: 5432

@@ -12,6 +12,9 @@ build/
 *.env
 !.env.example
 
+# Kubernetes Secret with real passwords (only k8s/secret.yaml.example is tracked)
+k8s/secret.yaml
+
 # Prisma generated client (each service generates its own into src/generated)
 **/node_modules/.prisma/
 **/src/generated/

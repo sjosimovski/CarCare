@@ -1,0 +1,30 @@
+# One-time Job: creates the core tables and the demo vehicles, then exits.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: core-migrate
+  namespace: homework
+spec:
+  backoffLimit: 4
+  template:
+    metadata:
+      labels:
+        app: core-migrate
+    spec:
+      restartPolicy: OnFailure
+      initContainers:
+        - name: wait-for-db
+          image: postgres:16-alpine
+          command: ["sh", "-c", "until pg_isready -h core-db -p 5432; do sleep 2; done"]
+      containers:
+        - name: migrate
+          image: carcare/core-migrate:v1
+          envFrom:
+            - configMapRef: { name: carcare-config }
+            - secretRef: { name: carcare-secrets }
+          env:
+            - name: CORE_DATABASE_URL
+              value: postgresql://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@core-db:5432/$(CORE_DB_NAME)?schema=public
+          resources:
+            requests: { cpu: 100m, memory: 256Mi }
+            limits: { cpu: "1", memory: 512Mi }

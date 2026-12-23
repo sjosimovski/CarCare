@@ -16,9 +16,14 @@ export function createApp() {
   app.use(cors());
   app.use(express.json());
 
-  // Health check for Docker / the gateway.
+  // Health check for Docker / Kubernetes probes. `version` comes from the
+  // APP_VERSION build setting, so it shows which image is running.
   app.get('/health', (_req, res) => {
-    res.json({ status: 'ok', service: 'core-service' });
+    res.json({
+      status: 'ok',
+      service: 'core-service',
+      version: process.env.APP_VERSION ?? 'dev',
+    });
   });
 
   // All feature routes live under /api (the gateway forwards /api/* here,
