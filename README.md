@@ -418,7 +418,7 @@ copied into the cluster first and one `terraform apply` does everything.
 | 4 | Variable `env` with validation, `dev.tfvars` and `prod.tfvars` | `env` accepts only `dev` or `prod`; the files set different replica counts | table and error message below |
 | 5 | Own module | [modules/app](infra/modules/app/) is called from `main.tf` | `terraform state list` below |
 | 6 | `fmt`, `validate`, `plan`, `apply`, replica change, `destroy` | all run on the `dev` environment | outputs below |
-| 7 | GitHub Actions on every pull request | [terraform.yml](.github/workflows/terraform.yml) runs `fmt -check`, `validate` and `plan` for `dev` and `prod` on every pull request that changes `infra/`. The three secrets are dummy values there, because `plan` creates nothing | |
+| 7 | GitHub Actions on every pull request | [terraform.yml](.github/workflows/terraform.yml) runs `fmt -check`, `validate` and `plan` for `dev` and `prod` on every pull request that changes `infra/` | |
 
 ### The cluster and the application
 
