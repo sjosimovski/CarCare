@@ -43,7 +43,7 @@ The app is accessible at http://localhost:8080 (demo account
 | 4 | `depends_on` with `service_healthy` | The database must be healthy before the migrate job runs, the migrate job must exit 0 before the API starts, and all APIs and web must be healthy before the gateway starts | |
 | 5 | Passwords in `.env`, not in Git | compose.yaml only has `${POSTGRES_PASSWORD}`-style placeholders; `.env.example` is committed with variable names only | `git check-ignore -v .env` prints `.gitignore:12:*.env .env` |
 | 6 | Data survives `down` and `up` | The visit count is stored in the `core-db-data` volume | count goes from 6 to 7, below |
-| 7 | Image in GHCR with a version tag | The six images are public in GHCR as `ghcr.io/sjosimovski/carcare-<name>:v1`, pushed with `docker tag` and `docker push` | `docker manifest inspect ghcr.io/sjosimovski/carcare-core-service:v1` works without logging in |
+| 7 | Image in GHCR with a version tag | The six images are public in GHCR as `ghcr.io/sjosimovski/carcare-<name>:v1`, pushed with `docker tag` and `docker push` | `docker manifest inspect ghcr.io/sjosimovski/carcare-core-service:v1` works without logging in; all images: [packages](https://github.com/sjosimovski?tab=packages) |
 
 ### Containers
 
@@ -418,7 +418,7 @@ copied into the cluster first and one `terraform apply` does everything.
 | 4 | Variable `env` with validation, `dev.tfvars` and `prod.tfvars` | `env` accepts only `dev` or `prod`; the files set different replica counts | table and error message below |
 | 5 | Own module | [modules/app](infra/modules/app/) is called from `main.tf` | `terraform state list` below |
 | 6 | `fmt`, `validate`, `plan`, `apply`, replica change, `destroy` | all run on the `dev` environment | outputs below |
-| 7 | GitHub Actions on every pull request | [terraform.yml](.github/workflows/terraform.yml) runs `fmt -check`, `validate` and `plan` for `dev` and `prod` on every pull request that changes `infra/` | |
+| 7 | GitHub Actions on every pull request | [terraform.yml](.github/workflows/terraform.yml) runs `fmt -check`, `validate` and `plan` for `dev` and `prod` on every pull request that changes `infra/` | [pull request #1](https://github.com/sjosimovski/CarCare/pull/1): `terraform (dev)` and `terraform (prod)` passed; all runs: [Actions](https://github.com/sjosimovski/CarCare/actions) |
 
 ### The cluster and the application
 
