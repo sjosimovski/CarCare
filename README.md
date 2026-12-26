@@ -5,13 +5,13 @@ two PostgreSQL 16 databases, a React frontend and an nginx gateway.
 
 ### Author: Stefan Josimovski (269046)
 
-| Part | Topic | Status | Files |
+| Homework | Topic | Status | Files |
 |---|---|---|---|
-| [1](#part-1-docker-and-docker-compose) | Docker and Docker Compose | Done (GHCR image pending) | `compose.yaml`, `*/Dockerfile` |
-| [2](#part-2-kubernetes) | Kubernetes on kind | Done | `k8s/` |
-| [3](#part-3-terraform) | Terraform | Not started | `infra/` |
+| [1](#homework-1-docker-and-docker-compose) | Docker and Docker Compose | Done | `compose.yaml`, `*/Dockerfile` |
+| [2](#homework-2-kubernetes) | Kubernetes on kind | Done | `k8s/` |
+| [3](#homework-3-terraform) | Terraform | Done | `infra/` |
 
-## Part 1: Docker and Docker Compose
+## Homework 1: Docker and Docker Compose
 
 ### Starting the project
 
@@ -43,7 +43,7 @@ The app is accessible at http://localhost:8080 (demo account
 | 4 | `depends_on` with `service_healthy` | The database must be healthy before the migrate job runs, the migrate job must exit 0 before the API starts, and all APIs and web must be healthy before the gateway starts | |
 | 5 | Passwords in `.env`, not in Git | compose.yaml only has `${POSTGRES_PASSWORD}`-style placeholders; `.env.example` is committed with variable names only | `git check-ignore -v .env` prints `.gitignore:12:*.env .env` |
 | 6 | Data survives `down` and `up` | The visit count is stored in the `core-db-data` volume | count goes from 6 to 7, below |
-| 7 | Image in GHCR with a version tag | Not done yet; needs the GitHub repository first | |
+| 7 | Image in GHCR with a version tag | The six images are public in GHCR as `ghcr.io/sjosimovski/carcare-<name>:v1`, pushed with `docker tag` and `docker push` | `docker manifest inspect ghcr.io/sjosimovski/carcare-core-service:v1` works without logging in |
 
 ### Containers
 
@@ -108,14 +108,14 @@ The dashboard after logging in, served through the gateway:
 
 ![CarCare dashboard](screenshots/app-dashboard.png)
 
-## Part 2: Kubernetes
+## Homework 2: Kubernetes
 
-The whole system from Part 1 runs on a local kind cluster, in the namespace
+The whole system from Homework 1 runs on a local kind cluster, in the namespace
 `homework`. The manifests are in [k8s/](k8s/).
 
 ### Starting the project
 
-Requirements: Docker Desktop, kind and kubectl. Part 1 uses the same port
+Requirements: Docker Desktop, kind and kubectl. Homework 1 uses the same port
 8080, so its containers are stopped first with `docker compose stop` (the data
 stays in the volumes).
 
@@ -363,21 +363,260 @@ pod (kind's network plugin, kindnet, enforces NetworkPolicy):
 
 The website, the login and `/api/visits` still work with the policy in place.
 
-## Part 3: Terraform
+## Homework 3: Terraform
 
-Not started. Goal: create, change and destroy the infrastructure with Terraform.
+Terraform creates a kind cluster with one control-plane node and two worker
+nodes, then creates a namespace and installs the whole system from Homework 2 into
+it with Helm. The Terraform code is in [infra/](infra/) and the Helm chart is in
+[infra/charts/carcare/](infra/charts/carcare/).
 
-To do:
+### Starting the project
 
-- `versions.tf`, `main.tf`, `variables.tf` and `outputs.tf`, with Terraform and provider versions pinned
-- kind cluster (`tehcyx/kind` provider) with 1 control-plane and 2 worker nodes
-- namespace and the app installed with the `kubernetes` and `helm` providers
-- variable `env` that only accepts `dev` or `prod`, plus `dev.tfvars` and `prod.tfvars` with different replica counts
-- own module (`modules/app`) called from the main configuration
-- `fmt`, `validate`, `plan`, `apply`; change the replicas and show that `plan` lists only that change; `destroy`
-- `.gitignore` for `terraform.tfstate`, `*.tfstate.backup` and `.terraform/`
-- GitHub Actions workflow that runs `fmt -check`, `validate` and `plan` on every pull request
+Requirements: Docker Desktop, Terraform 1.17 or newer and kubectl. Homeworks 1
+and 2 use the same port 8080, so their containers and port-forward are stopped
+first.
 
-This section will hold the `plan` output after the replica change and a 2 to 3
-sentence explanation of why the state file is kept out of Git. The code goes
-in `infra/`.
+```bash
+cd infra
+cp secret.auto.tfvars.example secret.auto.tfvars   # first time only, then fill in the values
+terraform init
+terraform apply -var-file=dev.tfvars                              # cluster, namespace and application
+kubectl --kubeconfig ~/.kube/carcare-tf-config port-forward svc/gateway 8080:8080 -n carcare-dev
+```
+
+The app is accessible at http://localhost:8080 (demo account
+`demo@carcare.dev` / `Password123!`). `terraform destroy -var-file=dev.tfvars`
+removes the cluster.
+
+The database user, the database password and the JWT key are Terraform
+variables marked `sensitive`. Their values are read from
+`infra/secret.auto.tfvars`, which is git-ignored. Only the empty template
+`secret.auto.tfvars.example` is committed.
+
+The nodes pull the images from GHCR (`ghcr.io/sjosimovski/carcare-<name>:v1`,
+the default of the variable `image_registry`), so no image has to be built or
+copied into the cluster first and one `terraform apply` does everything.
+
+| File | Contains |
+|---|---|
+| `versions.tf` | Terraform and provider versions |
+| `main.tf` | the kind cluster, the provider logins and the call of the module `app` |
+| `variables.tf` | `env`, replica counts, image registry and tag, the three secrets |
+| `outputs.tf` | cluster name, kubeconfig path, API address, namespace, release status |
+| `dev.tfvars`, `prod.tfvars` | values for each environment |
+| `modules/app/` | the namespace and the Helm release |
+| `charts/carcare/` | the Helm chart: ConfigMap, Secret, databases, migrate Jobs, APIs, web, gateway |
+| `.terraform.lock.hcl` | exact provider versions chosen by `terraform init` |
+
+### Requirements
+
+| # | Requirement | How it is done | Proof |
+|---|---|---|---|
+| 1 | Files `versions.tf`, `main.tf`, `variables.tf`, `outputs.tf`; pinned versions | Terraform `~> 1.17`; providers `tehcyx/kind ~> 0.13`, `hashicorp/kubernetes ~> 3.6`, `hashicorp/helm ~> 3.3`; the lock file is committed | [versions.tf](infra/versions.tf) |
+| 2 | kind cluster with 1 control-plane and 2 workers | `kind_cluster` with three `node` blocks in [main.tf](infra/main.tf) | `kubectl get nodes` below |
+| 3 | Namespace and application with the `kubernetes` and `helm` providers | `kubernetes_namespace_v1` and `helm_release`, which installs the chart with all services from Homework 2 | `kubectl get pods` below |
+| 4 | Variable `env` with validation, `dev.tfvars` and `prod.tfvars` | `env` accepts only `dev` or `prod`; the files set different replica counts | table and error message below |
+| 5 | Own module | [modules/app](infra/modules/app/) is called from `main.tf` | `terraform state list` below |
+| 6 | `fmt`, `validate`, `plan`, `apply`, replica change, `destroy` | all run on the `dev` environment | outputs below |
+| 7 | GitHub Actions on every pull request | [terraform.yml](.github/workflows/terraform.yml) runs `fmt -check`, `validate` and `plan` for `dev` and `prod` on every pull request that changes `infra/`. The three secrets are dummy values there, because `plan` creates nothing | |
+
+### The cluster and the application
+
+```text
+$ kubectl --kubeconfig ~/.kube/carcare-tf-config get nodes
+NAME                       STATUS   ROLES           AGE     VERSION
+carcare-tf-control-plane   Ready    control-plane   9m34s   v1.37.0
+carcare-tf-worker          Ready    <none>          9m19s   v1.37.0
+carcare-tf-worker2         Ready    <none>          9m19s   v1.37.0
+
+$ kubectl --kubeconfig ~/.kube/carcare-tf-config get pods -n carcare-dev -o custom-columns=POD:.metadata.name,STATUS:.status.phase,MACHINE:.spec.nodeName
+POD                             STATUS      MACHINE
+auth-db-0                       Running     carcare-tf-worker2
+auth-migrate-tppvv              Succeeded   carcare-tf-worker2
+auth-service-5574fd95dc-lnsbh   Running     carcare-tf-worker2
+core-db-0                       Running     carcare-tf-worker
+core-migrate-w4bkv              Succeeded   carcare-tf-worker
+core-service-646b86d4bd-8zxxn   Running     carcare-tf-worker2
+gateway-65d9c86dfd-42nqp        Running     carcare-tf-worker
+web-6f8d87c688-tk695            Running     carcare-tf-worker
+
+$ terraform state list
+kind_cluster.this
+module.app.helm_release.carcare
+module.app.kubernetes_namespace_v1.app
+```
+
+The control-plane node does not run application pods, so they are spread over
+the two workers by the Kubernetes scheduler. Both migrate Jobs finished and the
+database disks are bound, as in Homework 2.
+
+### Environments
+
+The namespace is `carcare-` followed by the value of `env`. The Helm chart gets
+the replica counts from the variables.
+
+| | `dev.tfvars` | `prod.tfvars` |
+|---|---|---|
+| `env` | `dev` | `prod` |
+| namespace | `carcare-dev` | `carcare-prod` |
+| core-service replicas | 1 | 3 |
+| auth-service replicas | 1 | 2 |
+
+```text
+$ terraform plan -var-file=dev.tfvars -var=env=staging
+Error: Invalid value for variable
+  on variables.tf line 7:
+  ...
+env must be "dev" or "prod".
+```
+
+A namespace cannot be renamed, so one run of `terraform apply` deploys one
+environment. Changing from `dev.tfvars` to `prod.tfvars` replaces the namespace
+and the release (`Plan: 2 to add, 0 to change, 2 to destroy`).
+
+### Module
+
+[modules/app](infra/modules/app/) holds the namespace and the Helm release. It
+takes the namespace, the chart path, the image registry and tag, the replica
+counts and the three secrets as inputs, and returns the namespace and the
+release status. The cluster and the provider logins stay in the root
+`main.tf`, which calls the module once. Two `moved` blocks tell Terraform that
+the resources are the same objects at a new address, so moving them into the
+module changed nothing in the cluster:
+
+```text
+$ terraform plan -var-file=dev.tfvars
+  # helm_release.carcare has moved to module.app.helm_release.carcare
+  # kubernetes_namespace_v1.app has moved to module.app.kubernetes_namespace_v1.app
+Plan: 0 to add, 0 to change, 0 to destroy.
+```
+
+### Plan, apply, change, destroy
+
+```text
+$ terraform fmt -check -recursive
+$ terraform validate
+Success! The configuration is valid.
+
+$ terraform plan -var-file=dev.tfvars
+No changes. Your infrastructure matches the configuration.
+```
+
+`core_service_replicas` in `dev.tfvars` was then changed from 1 to 2. The plan
+lists one change, the value of `apis.coreService.replicas`:
+
+```text
+$ terraform plan -var-file=dev.tfvars
+kind_cluster.this: Refreshing state... [id=carcare-tf-]
+module.app.kubernetes_namespace_v1.app: Refreshing state... [id=carcare-dev]
+module.app.helm_release.carcare: Refreshing state... [id=carcare]
+
+Terraform used the selected providers to generate the following execution
+plan. Resource actions are indicated with the following symbols:
+  ~ update in-place
+
+Terraform will perform the following actions:
+
+  # module.app.helm_release.carcare will be updated in-place
+  ~ resource "helm_release" "carcare" {
+      ~ id                         = "carcare" -> (known after apply)
+      ~ metadata                   = {
+          ~ app_version    = "v1" -> (known after apply)
+          ~ chart          = "carcare" -> (known after apply)
+          ~ first_deployed = 1798283224 -> (known after apply)
+          ~ last_deployed  = 1798283717 -> (known after apply)
+          ~ name           = "carcare" -> (known after apply)
+          ~ namespace      = "carcare-dev" -> (known after apply)
+          + notes          = (known after apply)
+          ~ revision       = 2 -> (known after apply)
+          ~ values         = jsonencode(
+                {
+                  - apis          = {
+                      - authService = {
+                          - replicas = 1
+                        }
+                      - coreService = {
+                          - replicas = 1
+                        }
+                    }
+                  - imageRegistry = "ghcr.io/sjosimovski"
+                  - imageTag      = "v1"
+                  - secrets       = {
+                      - jwtSecret        = "(sensitive value)"
+                      - postgresPassword = "(sensitive value)"
+                      - postgresUser     = "(sensitive value)"
+                    }
+                }
+            ) -> (known after apply)
+          ~ version        = "0.1.0" -> (known after apply)
+        } -> (known after apply)
+        name                       = "carcare"
+      ~ set                        = [
+          ~ {
+                name  = "apis.coreService.replicas"
+              ~ value = "1" -> "2"
+                # (1 unchanged attribute hidden)
+            },
+            # (3 unchanged elements hidden)
+        ]
+        # (29 unchanged attributes hidden)
+    }
+
+Plan: 0 to add, 1 to change, 0 to destroy.
+
+─────────────────────────────────────────────────────────────────────────────
+
+Note: You didn't use the -out option to save this plan, so Terraform can't
+guarantee to take exactly these actions if you run "terraform apply" now.
+```
+
+The other lines marked `~` under `metadata` (revision, timestamps, `values`)
+are bookkeeping that Helm rewrites on every upgrade. After the change was
+applied, core-service ran two pods, the old one and a new one:
+
+```text
+$ terraform apply -var-file=dev.tfvars
+module.app.helm_release.carcare: Modifications complete after 9s [id=carcare]
+Apply complete! Resources: 0 added, 1 changed, 0 destroyed.
+
+$ kubectl --kubeconfig ~/.kube/carcare-tf-config get deploy -n carcare-dev
+NAME           READY   UP-TO-DATE   AVAILABLE   AGE
+auth-service   1/1     1            1           18m
+core-service   2/2     2            2           18m
+gateway        1/1     1            1           18m
+web            1/1     1            1           18m
+```
+
+`terraform destroy` removed the application, the namespace and the cluster in
+reverse order. Homework 2's cluster `carcare` was not affected, because Terraform
+deletes only what is in its own state.
+
+```text
+$ terraform destroy -var-file=dev.tfvars
+module.app.helm_release.carcare: Destruction complete after 0s
+module.app.kubernetes_namespace_v1.app: Destruction complete after 53s
+kind_cluster.this: Destruction complete after 3s
+Destroy complete! Resources: 3 destroyed.
+
+$ terraform state list
+$ kind get clusters
+carcare
+```
+
+The environment was then created again with a single `terraform apply`. The
+nodes pulled the images from GHCR, the run took 160 seconds and ended with
+`Apply complete! Resources: 3 added`, and a following `terraform plan` reported
+`No changes`.
+
+### Why the state file is not in Git
+
+`terraform.tfstate` records everything Terraform created, including values that
+are secret in this project: the client key and certificates of the cluster and
+the database passwords. A commit
+would give everyone with access to the repository access to the
+cluster and the passwords, and Git history keeps them even after the file is
+deleted. The file also changes on every `apply`, so two people committing their
+own copies would overwrite each other. A team would stores the state in a remote
+backend such as an S3 bucket, and here it
+stays on the local disk. `.gitignore` excludes `terraform.tfstate`,
+`*.tfstate.backup` and `.terraform/`.

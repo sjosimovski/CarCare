@@ -1,0 +1,43 @@
+name: Terraform
+
+on:
+  pull_request:
+    paths:
+      - "infra/**"
+      - ".github/workflows/terraform.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  terraform:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        env: [dev, prod]
+    defaults:
+      run:
+        working-directory: infra
+    env:
+      # Dummy values: plan creates nothing, it only needs the variables to be set.
+      TF_VAR_postgres_user: ci
+      TF_VAR_postgres_password: ci-password
+      TF_VAR_jwt_secret: ci-jwt-secret
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "~> 1.17"
+
+      - name: Format check
+        run: terraform fmt -check -recursive
+
+      - name: Init
+        run: terraform init -input=false
+
+      - name: Validate
+        run: terraform validate
+
+      - name: Plan (${{ matrix.env }})
+        run: terraform plan -input=false -var-file=${{ matrix.env }}.tfvars

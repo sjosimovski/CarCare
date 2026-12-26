@@ -1,0 +1,36 @@
+{{- range .Values.migrate.jobs }}
+# One-time Job {{ .name }}: creates the tables and the demo data, then exits.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  # The pod template of a Job cannot be changed after it is created. The short
+  # hash of the image registry and tag in the name makes Helm replace the Job
+  # (and so run the migration again) whenever the image changes.
+  name: {{ .name }}-{{ printf "%s/%s" $.Values.imageRegistry $.Values.imageTag | sha256sum | trunc 5 }}
+  labels:
+    {{- include "carcare.labels" $ | nindent 4 }}
+spec:
+  backoffLimit: {{ $.Values.migrate.backoffLimit }}
+  template:
+    metadata:
+      labels:
+        app: {{ .name }}
+    spec:
+      restartPolicy: OnFailure
+      initContainers:
+        - name: wait-for-db
+          image: {{ $.Values.postgres.image }}
+          command: ["sh", "-c", "until pg_isready -h {{ .dbHost }} -p 5432; do sleep 2; done"]
+      containers:
+        - name: migrate
+          image: {{ $.Values.imageRegistry }}/{{ .image }}:{{ $.Values.imageTag }}
+          envFrom:
+            - configMapRef: { name: carcare-config }
+            - secretRef: { name: carcare-secrets }
+          env:
+            - name: {{ .urlEnv }}
+              value: postgresql://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@{{ .dbHost }}:5432/$({{ .dbNameKey }})?schema=public
+          resources:
+            {{- toYaml $.Values.migrate.resources | nindent 12 }}
+---
+{{- end }}

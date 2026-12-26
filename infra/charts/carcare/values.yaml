@@ -1,0 +1,97 @@
+# Where the images come from: <imageRegistry>/carcare-<service>:<imageTag>.
+# Image names must be lowercase.
+imageRegistry: ghcr.io/sjosimovski
+imageTag: v1
+
+# Non-secret settings. Every key becomes an environment variable in the apps.
+config:
+  NODE_ENV: production
+  AUTH_DB_NAME: auth_db
+  CORE_DB_NAME: core_db
+  AUTH_SERVICE_PORT: "4001"
+  CORE_SERVICE_PORT: "4002"
+  JWT_ACCESS_TTL: 15m
+  JWT_REFRESH_TTL: 7d
+
+# Passwords. Empty on purpose: the chart refuses to install without them.
+# Terraform passes the real values in.
+secrets:
+  postgresUser: ""
+  postgresPassword: ""
+  jwtSecret: ""
+
+# The two PostgreSQL databases. One template creates one Service and one
+# StatefulSet for each entry. dbNameKey is the ConfigMap key with the database name.
+postgres:
+  image: postgres:16-alpine
+  storage: 1Gi
+  resources:
+    requests: { cpu: 100m, memory: 128Mi }
+    limits: { cpu: 500m, memory: 256Mi }
+  databases:
+    - name: auth-db
+      dbNameKey: AUTH_DB_NAME
+    - name: core-db
+      dbNameKey: CORE_DB_NAME
+
+# One-time Jobs that create the tables and the demo data, then exit.
+# image is the image name without registry and tag, dbHost is the Service of
+# the database to wait for, urlEnv is the variable the migrate image reads.
+migrate:
+  backoffLimit: 4
+  resources:
+    requests: { cpu: 100m, memory: 256Mi }
+    limits: { cpu: "1", memory: 512Mi }
+  jobs:
+    - name: auth-migrate
+      image: carcare-auth-migrate
+      dbHost: auth-db
+      dbNameKey: AUTH_DB_NAME
+      urlEnv: AUTH_DATABASE_URL
+    - name: core-migrate
+      image: carcare-core-migrate
+      dbHost: core-db
+      dbNameKey: CORE_DB_NAME
+      urlEnv: CORE_DATABASE_URL
+
+# The two APIs. One Deployment and one ClusterIP Service for each entry.
+# replicas is the value that differs between dev and prod (set from Terraform).
+apis:
+  resources:
+    requests: { cpu: 50m, memory: 64Mi }
+    limits: { cpu: 500m, memory: 256Mi }
+  coreService:
+    name: core-service
+    image: carcare-core-service
+    port: 4002
+    replicas: 3
+    dbHost: core-db
+    dbNameKey: CORE_DB_NAME
+    urlEnv: CORE_DATABASE_URL
+  authService:
+    name: auth-service
+    image: carcare-auth-service
+    port: 4001
+    replicas: 2
+    dbHost: auth-db
+    dbNameKey: AUTH_DB_NAME
+    urlEnv: AUTH_DATABASE_URL
+
+# The website (nginx with the built React app) and the gateway (nginx that routes
+# /api/auth to auth-service, /api to core-service, the rest to web).
+frontends:
+  resources:
+    requests: { cpu: 20m, memory: 32Mi }
+    limits: { cpu: 200m, memory: 128Mi }
+  web:
+    name: web
+    image: carcare-web
+    port: 8080
+    replicas: 1
+    probePath: /
+  gateway:
+    name: gateway
+    image: carcare-gateway
+    port: 8080
+    replicas: 1
+    probePath: /healthz

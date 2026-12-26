@@ -33,3 +33,11 @@ pnpm-debug.log*
 # Test / coverage output
 coverage/
 playwright-report/
+
+# Terraform: state can contain secrets, .terraform/ is downloaded providers
+# (.terraform.lock.hcl is tracked on purpose, it pins the provider versions)
+terraform.tfstate
+terraform.tfstate.*
+*.tfstate.backup
+.terraform/
+infra/secret.auto.tfvars
